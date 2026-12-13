@@ -55,8 +55,13 @@ Eigen::Tensor3dXf demucsonnx::demucs_inference(
     // Calculate the overall mean and standard deviation
     Eigen::VectorXf ref_mean_0 = audio.colwise().mean();
     float ref_mean = ref_mean_0.mean();
-    float ref_std = std::sqrt((ref_mean_0.array() - ref_mean).square().sum() /
-                              (ref_mean_0.size() - 1));
+    // + 1e-8 as in Demucs' own api.py: without it, input whose mono mix never
+    // varies (digital silence, or one channel the inverse of the other) divides
+    // by zero and every output sample is NaN.
+    float ref_std = 1e-8f;
+    if (ref_mean_0.size() > 1)
+        ref_std += std::sqrt((ref_mean_0.array() - ref_mean).square().sum() /
+                             (ref_mean_0.size() - 1));
 
     // Create padded_mix with symmetric zero padding
     int padded_length = length + 2 * max_shift;
